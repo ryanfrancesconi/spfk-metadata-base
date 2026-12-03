@@ -177,13 +177,30 @@ extension IXMLMetadata {
     /// calling ``value(for:)`` over a whole section costs one parse per field. This resolves each
     /// container once.
     public func values(for descriptors: [IXMLTagDescriptor]) -> [String] {
+        var out: [String] = []
+
+        forEachValue(of: descriptors) { _, value in
+            let trimmed = value.trimmed
+            if trimmed.isNotEmpty { out.append(trimmed) }
+        }
+
+        return out
+    }
+
+    /// Values for `descriptors` keyed by ``IXMLTagDescriptor/identifier``, unset fields omitted.
+    /// Resolves each container once, as ``values(for:)`` does.
+    public func valuesByIdentifier(for descriptors: [IXMLTagDescriptor]) -> [String: String] {
+        var out: [String: String] = [:]
+        forEachValue(of: descriptors) { out[$0.identifier] = $1 }
+        return out
+    }
+
+    private func forEachValue(of descriptors: [IXMLTagDescriptor], _ body: (IXMLTagDescriptor, String) -> Void) {
         var user: IXMLUserFields?
         var aswg: IXMLASWGFields?
 
         if descriptors.contains(where: { $0.section == .user }) { user = userFields }
         if descriptors.contains(where: { $0.section == .aswg }) { aswg = aswgFields }
-
-        var out: [String] = []
 
         for descriptor in descriptors {
             let value: String? = switch descriptor.section {
@@ -192,11 +209,7 @@ extension IXMLMetadata {
             default: self.value(for: descriptor)
             }
 
-            if let trimmed = value?.trimmed, trimmed.isNotEmpty {
-                out.append(trimmed)
-            }
+            if let value { body(descriptor, value) }
         }
-
-        return out
     }
 }
