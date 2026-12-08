@@ -30,6 +30,25 @@ public enum IXMLSection: String, Sendable, CaseIterable, Equatable {
         }
     }
 
+    /// The element holding the section's fields, from the document root: `BWFXML` for core,
+    /// `BWFXML/USER` and so on for the others.
+    public var containerPath: String {
+        let root = IXMLElement.bwfxml.rawValue
+
+        let container: IXMLElement? = switch self {
+        case .core:     nil
+        case .user:     .user
+        case .aswg:     .aswg
+        case .bext:     .bext
+        case .speed:    .speed
+        case .history:  .history
+        case .location: .location
+        case .loudness: .loudness
+        }
+
+        return container.map { "\(root)/\($0.rawValue)" } ?? root
+    }
+
     /// SPEED and LOUDNESS come from the format and analysis, BEXT has its own editor tab, and HISTORY
     /// is the recorder's provenance.
     public var isSectionReadOnly: Bool {
