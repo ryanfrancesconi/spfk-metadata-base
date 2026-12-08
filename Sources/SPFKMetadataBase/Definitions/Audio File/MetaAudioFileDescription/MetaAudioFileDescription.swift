@@ -248,6 +248,7 @@ extension MetaAudioFileDescription {
     }
 
     private func infoFieldsDiffer(from other: MetaAudioFileDescription) -> Bool {
+        if riffInfoFields?.tagsToMirror?.isNotEmpty == true { return true }
         guard let fields = riffInfoFields?.fields, let otherFields = other.riffInfoFields?.fields else { return false }
         return fields != otherFields
     }

@@ -9,6 +9,10 @@ import SPFKBase
 /// On a description, nil means not read and empty means read with none: a save of a nil value
 /// leaves every such field in the file as it is.
 public struct RIFFInfoFields: Hashable, Codable, Sendable {
+    private enum CodingKeys: String, CodingKey {
+        case fields, infoTitle, displayText
+    }
+
     /// Keyed by the exact INFO ID, case included: `BCPR`, `itrk`, `ISRF`.
     public var fields: [String: String]
 
@@ -17,6 +21,10 @@ public struct RIFFInfoFields: Hashable, Codable, Sendable {
 
     /// The text of the file's DISP chunk. Never written.
     public var displayText: String?
+
+    /// Tags the next save writes to their INFO fields although the file's tags already hold them,
+    /// which a save otherwise leaves alone. Nil once saved; not stored with a library.
+    public var tagsToMirror: Set<TagKey>?
 
     public init(fields: [String: String] = [:], infoTitle: String? = nil, displayText: String? = nil) {
         self.fields = fields
