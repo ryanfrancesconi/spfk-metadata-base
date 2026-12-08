@@ -9,13 +9,30 @@ extension IXMLMetadata {
     /// The IXML_VERSION written into a document this package creates.
     public static let currentVersion = "1.52"
 
-    /// Fills SPEED, TRACK_LIST, BEXT, LOUDNESS and HISTORY from the file's format, tags and BEXT.
+    /// Fills SPEED, TRACK_LIST, BEXT, LOUDNESS, HISTORY and USER from the file's format, tags and BEXT.
     public init(from description: MetaAudioFileDescription) {
         self.init()
 
         version = Self.currentVersion
-        project = description.tag(for: .album)
-        note = description.tag(for: .comment)
+
+        let userFieldTags: [(WritableKeyPath<IXMLUserFields, String?>, TagKey)] = [
+            (\.trackTitle, .title),
+            (\.description, .comment),
+            (\.keywords, .keywords),
+            (\.artist, .artist),
+            (\.cdTitle, .album),
+            (\.publisher, .label),
+        ]
+
+        var user = IXMLUserFields()
+        for (keyPath, tag) in userFieldTags {
+            if let value = description.tag(for: tag), value.isNotEmpty {
+                user[keyPath: keyPath] = value
+            }
+        }
+        if !user.isEmpty {
+            setUserFields(user)
+        }
 
         if let format = description.audioFormat {
             fileSampleRate = "\(Int(format.sampleRate))"

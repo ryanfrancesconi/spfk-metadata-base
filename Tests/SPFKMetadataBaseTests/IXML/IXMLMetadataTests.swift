@@ -317,8 +317,12 @@ final class IXMLMetadataTests: BinTestCase {
             )
         )
 
-        desc.set(tag: .album, value: "My Project")
-        desc.set(tag: .comment, value: "Session notes here")
+        desc.set(tag: .title, value: "Door Slam")
+        desc.set(tag: .album, value: "Doors Vol 1")
+        desc.set(tag: .comment, value: "Heavy wooden door")
+        desc.set(tag: .keywords, value: "door, slam")
+        desc.set(tag: .artist, value: "Recordist")
+        desc.set(tag: .label, value: "Label Co")
 
         var bext = BEXTDescription()
         bext.version = 2
@@ -336,8 +340,16 @@ final class IXMLMetadataTests: BinTestCase {
         let metadata = IXMLMetadata(from: desc)
 
         #expect(metadata.version == "1.52")
-        #expect(metadata.project == "My Project")
-        #expect(metadata.note == "Session notes here")
+        #expect(metadata.project == nil)
+        #expect(metadata.note == nil)
+
+        let user = try #require(metadata.userFields)
+        #expect(user.trackTitle == "Door Slam")
+        #expect(user.cdTitle == "Doors Vol 1")
+        #expect(user.description == "Heavy wooden door")
+        #expect(user.keywords == "door, slam")
+        #expect(user.artist == "Recordist")
+        #expect(user.publisher == "Label Co")
         #expect(metadata.fileSampleRate == "48000")
         #expect(metadata.audioBitDepth == "24")
         #expect(metadata.originalFilename == "test_recording.wav")
@@ -360,7 +372,25 @@ final class IXMLMetadataTests: BinTestCase {
         // Verify it generates valid XML
         let xml = metadata.xml
         let reparsed = try IXMLMetadata(xml: xml)
-        #expect(reparsed.project == "My Project")
+        #expect(reparsed.userFields?.trackTitle == "Door Slam")
+    }
+
+    @Test func createFromDescriptionWritesOnlyTagsThatHoldValues() throws {
+        var desc = MetaAudioFileDescription(url: URL(fileURLWithPath: "/tmp/test_recording.wav"), fileType: .wav)
+        desc.set(tag: .title, value: "Door Slam")
+        desc.set(tag: .artist, value: "")
+
+        let metadata = IXMLMetadata(from: desc)
+        let userContent = try #require(metadata.userContent)
+
+        #expect(metadata.userFields?.trackTitle == "Door Slam")
+        #expect(!userContent.contains("ARTIST"))
+        #expect(!userContent.contains("CDTITLE"))
+    }
+
+    @Test func createFromDescriptionWithNoTagsHasNoUserSection() {
+        let desc = MetaAudioFileDescription(url: URL(fileURLWithPath: "/tmp/test_recording.wav"), fileType: .wav)
+        #expect(IXMLMetadata(from: desc).userContent == nil)
     }
 
     // MARK: - Error Handling
