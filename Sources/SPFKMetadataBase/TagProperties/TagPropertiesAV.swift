@@ -6,8 +6,9 @@ import Foundation
 /// Read-only tag reader using AVFoundation instead of TagLib.
 ///
 /// Parses ID3 metadata via `AVURLAsset` without any native library dependencies. Write support
-/// is not available through AVFoundation. Slower than ``TagProperties`` due to AVFoundation's
-/// asynchronous loading model. Useful as a fallback or when TagLib is not needed.
+/// is not available through AVFoundation. About 3x slower per file than ``TagProperties``
+/// (Release, warm reads of MP3s), most of it a fixed per-asset cost paid even by an untagged file.
+/// Useful as a fallback or when TagLib is not needed.
 public struct TagPropertiesAV: Hashable, Codable, Sendable {
     /// The parsed tag data.
     public var data = TagData()
