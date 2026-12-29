@@ -1,4 +1,5 @@
 import Foundation
+import SPFKAudioBase
 import Testing
 
 @testable import SPFKMetadataBase
@@ -515,5 +516,69 @@ struct BEXTKeyDictionaryLabelsTests {
         #expect(desc.originationDate == "2025-01-15")
         #expect(desc.umid == "TESTUMID")
         #expect(desc.version == 2)
+    }
+}
+
+// MARK: - BEXT through iXML
+
+/// A container that keeps BEXT only as iXML's `<BEXT>` and `<LOUDNESS>` elements loses whatever this
+/// round trip does.
+struct BEXTThroughIXMLTests {
+    private func roundTrip(_ bext: BEXTDescription) throws -> BEXTDescription? {
+        var description = MetaAudioFileDescription(url: URL(fileURLWithPath: "/tmp/bext.wav"), fileType: .wav)
+        description.bextDescription = bext
+        return try BEXTDescription(ixmlMetadata: IXMLMetadata(xml: IXMLMetadata(from: description).xml))
+    }
+
+    @Test func everyFieldSurvives() throws {
+        var bext = BEXTDescription()
+        bext.version = 2
+        bext.sequenceDescription = " Take 1 <A & B>\r\nsecond line "
+        bext.umid = "060A2B340101010501010D4313000000"
+        bext.codingHistory = "A=PCM,F=48000,W=24,M=stereo\r\nA=ANALOGUE,T=desk\r\n"
+        bext.originator = "Ölé"
+        bext.originatorReference = "REF"
+        bext.originationDate = "2026-12-29"
+        bext.originationTime = "13:59:02"
+        bext.timeReferenceLow = 0
+        bext.timeReferenceHigh = 3
+        bext.loudnessDescription = LoudnessDescription(
+            loudnessIntegrated: -23.17, loudnessRange: 7.05, maxTruePeakLevel: -1.23, maxMomentaryLoudness: -18.4, maxShortTermLoudness: -20
+        )
+
+        #expect(try roundTrip(bext) == bext)
+    }
+
+    enum LoneField: CaseIterable {
+        case umid, originatorReference, loudnessRange, version
+
+        var bext: BEXTDescription {
+            var bext = BEXTDescription()
+            switch self {
+            case .umid: bext.umid = "060A2B34"
+            case .originatorReference: bext.originatorReference = "REF"
+            case .loudnessRange: bext.loudnessDescription.loudnessRange = 4.5
+            case .version: bext.version = 1
+            }
+            return bext
+        }
+    }
+
+    @Test(arguments: LoneField.allCases)
+    func aFieldAloneSurvives(_ field: LoneField) throws {
+        #expect(try roundTrip(field.bext) == field.bext)
+    }
+
+    /// Another app's loudness is not a BEXT chunk.
+    @Test func loudnessWithoutBEXTIsNotOne() throws {
+        let ixml = try IXMLMetadata(xml: "<BWFXML><LOUDNESS><LOUDNESS_VALUE>-23</LOUDNESS_VALUE></LOUDNESS></BWFXML>")
+        #expect(BEXTDescription(ixmlMetadata: ixml) == nil)
+    }
+
+    /// XML cannot hold it, and one in a document leaves the whole chunk unreadable.
+    @Test func aControlCharacterDoesNotSpoilTheDocument() throws {
+        var bext = BEXTDescription()
+        bext.originator = "Rec\u{1}order"
+        #expect(try roundTrip(bext)?.originator == "Recorder")
     }
 }

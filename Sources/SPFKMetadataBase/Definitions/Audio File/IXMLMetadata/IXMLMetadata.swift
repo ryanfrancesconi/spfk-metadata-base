@@ -227,15 +227,15 @@ public struct IXMLMetadata: Equatable, Sendable {
         }
 
         if let user = root[.user], user.children.isNotEmpty {
-            userContent = user.xml
+            userContent = user.serialized
         }
 
         if let aswg = root[.aswg], aswg.children.isNotEmpty {
-            aswgContent = aswg.xml
+            aswgContent = aswg.serialized
         }
 
         if let steinberg = root[.steinberg], steinberg.children.isNotEmpty {
-            steinbergContent = steinberg.xml
+            steinbergContent = steinberg.serialized
         }
 
         if let location = root[.location] {
@@ -296,7 +296,7 @@ extension IXMLMetadata {
             maxShortTermLoudness: shortTerm
         )
 
-        return desc.isValid ? desc : nil
+        return desc == LoudnessDescription() ? nil : desc
     }
 
 }

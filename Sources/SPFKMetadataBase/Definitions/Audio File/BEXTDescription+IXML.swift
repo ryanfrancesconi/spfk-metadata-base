@@ -3,17 +3,24 @@
 import Foundation
 
 extension BEXTDescription {
-    /// From iXML's `<BEXT>` element, for a FLAC with no BEXT block (Sequoia writes it there). Nil
-    /// when the element has nothing recognizable.
+    /// From iXML's `<BEXT>` element, for a file with no BEXT chunk of its own: a CAF, or a FLAC
+    /// Sequoia wrote. Nil when the element has nothing recognizable. The loudness is the separate
+    /// `<LOUDNESS>` element's, which alone is not a BEXT chunk.
     public init?(ixmlMetadata: IXMLMetadata) {
-        guard ixmlMetadata.bextOriginator != nil ||
-            ixmlMetadata.bextOriginationDate != nil ||
-            ixmlMetadata.bextOriginationTime != nil ||
-            ixmlMetadata.bextDescriptionText != nil ||
-            ixmlMetadata.bextCodingHistory != nil ||
-            ixmlMetadata.bextTimeReferenceLow != nil ||
-            ixmlMetadata.bextTimeReferenceHigh != nil
-        else { return nil }
+        let fields = [
+            ixmlMetadata.bextVersion,
+            ixmlMetadata.bextDescriptionText,
+            ixmlMetadata.bextOriginator,
+            ixmlMetadata.bextOriginatorReference,
+            ixmlMetadata.bextOriginationDate,
+            ixmlMetadata.bextOriginationTime,
+            ixmlMetadata.bextTimeReferenceLow,
+            ixmlMetadata.bextTimeReferenceHigh,
+            ixmlMetadata.bextCodingHistory,
+            ixmlMetadata.bextUMID,
+        ]
+
+        guard fields.contains(where: { $0 != nil }) else { return nil }
 
         self.init()
 
@@ -35,6 +42,10 @@ extension BEXTDescription {
 
         if let high: UInt64 = IXMLMetadata.number(ixmlMetadata.bextTimeReferenceHigh) {
             timeReferenceHigh = high
+        }
+
+        if let loudness = ixmlMetadata.loudnessDescription {
+            loudnessDescription = loudness
         }
     }
 }

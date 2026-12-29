@@ -94,7 +94,7 @@ public struct IXMLElementPatch: Sendable {
             element.removeFromParent()
         }
 
-        return document.xml
+        return document.serialized
     }
 }
 

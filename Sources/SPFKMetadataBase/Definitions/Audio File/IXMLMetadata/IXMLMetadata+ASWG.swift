@@ -90,7 +90,7 @@ extension IXMLMetadata {
             setASWGElement(in: root, name: name, value: fields[keyPath: keyPath])
         }
 
-        aswgContent = doc.xml
+        aswgContent = doc.serialized
     }
 
     // MARK: - Private helpers

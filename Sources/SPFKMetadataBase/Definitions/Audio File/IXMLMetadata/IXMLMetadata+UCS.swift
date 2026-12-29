@@ -77,7 +77,7 @@ extension IXMLMetadata {
         }
         setElement(in: root, name: "CATEGORYFULL", value: categoryFull)
 
-        userContent = doc.xml
+        userContent = doc.serialized
     }
 
     // MARK: - Private helpers

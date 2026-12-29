@@ -16,7 +16,7 @@ extension IXMLMetadata {
     public var xml: String {
         let rendered = rendered
 
-        if let parsedText, rendered == document.xml {
+        if let parsedText, rendered == document.serialized {
             return parsedText
         }
 
@@ -102,12 +102,12 @@ extension IXMLMetadata {
             set(loc, .locationTime, locationTime)
         }
 
-        return doc.xml
+        return doc.serialized
     }
 
     /// A private copy of ``document`` and its BWFXML element; a fresh document when it has none.
     private func editableCopy() -> (AEXMLDocument, AEXMLElement) {
-        if let copy = try? Self.document(xml: document.xml),
+        if let copy = try? Self.document(xml: document.serialized),
            let root = copy.root[.bwfxml] ?? nonErrorRoot(copy)
         {
             return (copy, root)
@@ -171,7 +171,7 @@ extension IXMLMetadata {
     }
 
     private func loudnessElement() -> AEXMLElement? {
-        guard let loudness = loudnessDescription, loudness.isValid else { return nil }
+        guard let loudness = loudnessDescription, loudness != LoudnessDescription() else { return nil }
 
         let element = AEXMLElement(name: IXMLElement.loudness.rawValue)
         addIfPresent(to: element, .loudnessValue, loudness.loudnessIntegrated)
@@ -219,5 +219,14 @@ extension IXMLMetadata {
     private func addIfPresent(to parent: AEXMLElement, _ key: IXMLElement, _ value: Double?) {
         guard let value else { return }
         parent.addChild(name: key.rawValue, value: String(format: "%.2f", value))
+    }
+}
+
+extension AEXMLElement {
+    /// `xml` with each carriage return as a character reference, which a parser would otherwise read
+    /// as a line feed, and without the control characters that would leave the document unreadable.
+    var serialized: String {
+        xml.removingC0ControlsExceptLineBreaksAndTabs
+            .replacingOccurrences(of: "\r", with: "&#13;", options: .literal)
     }
 }

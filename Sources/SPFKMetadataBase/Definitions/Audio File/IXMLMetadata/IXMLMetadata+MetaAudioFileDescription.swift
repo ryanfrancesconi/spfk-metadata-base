@@ -68,7 +68,7 @@ extension IXMLMetadata {
 
             // BEXT v2 carries loudness.
             let loudness = bext.loudnessDescription.validated()
-            if loudness.isValid {
+            if loudness != LoudnessDescription() {
                 loudnessDescription = loudness
             }
         }

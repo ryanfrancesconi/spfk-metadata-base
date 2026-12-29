@@ -144,7 +144,7 @@ extension IXMLMetadata {
             setUserElement(in: root, name: name, value: fields[keyPath: keyPath])
         }
 
-        userContent = doc.xml
+        userContent = doc.serialized
     }
 
     // MARK: - Private helpers
