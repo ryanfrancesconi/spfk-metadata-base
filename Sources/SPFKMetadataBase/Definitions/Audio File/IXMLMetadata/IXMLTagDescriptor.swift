@@ -114,6 +114,11 @@ extension IXMLTagDescriptor {
         "\(section.rawValue).\(xmlTag)"
     }
 
+    /// The field's element as ``IXMLMetadata/elementValues`` names it.
+    public var elementPath: String {
+        "\(section.containerPath)/\(xmlTag)"
+    }
+
     /// The corresponding `BEXTDescription.Key` for BEXT-section descriptors; `nil` for all other sections.
     ///
     /// Used to read the authoritative binary BEXT chunk value before falling back to iXML BEXT data.
