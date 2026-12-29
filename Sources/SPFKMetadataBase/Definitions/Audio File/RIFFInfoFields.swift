@@ -1,9 +1,10 @@
 // Copyright Ryan Francesconi. All Rights Reserved. Revision History at https://github.com/ryanfrancesconi/spfk-metadata-base
 
 import Foundation
+import SPFKAudioBase
 import SPFKBase
 
-/// A WAV's INFO fields that no ``TagKey`` maps, kept apart from the tags so a save writes them to
+/// A WAV's INFO fields, or a CAF's `info` strings, that no ``TagKey`` maps, kept apart from the tags so a save writes them to
 /// INFO alone and never copies them into ID3.
 ///
 /// On a description, nil means not read and empty means read with none: a save of a nil value
@@ -13,7 +14,7 @@ public struct RIFFInfoFields: Hashable, Codable, Sendable {
         case fields, infoTitle, displayText
     }
 
-    /// Keyed by the exact INFO ID, case included: `BCPR`, `itrk`, `ISRF`.
+    /// Keyed by the exact INFO ID, case included: `BCPR`, `itrk`, `ISRF`, or a CAF's `Mood`.
     public var fields: [String: String]
 
     /// The file's INFO title, where the tags' title came from ID3 and differs. Never written.
@@ -47,6 +48,13 @@ public struct RIFFInfoFields: Hashable, Codable, Sendable {
     /// False for an ID with a lowercase letter, which no INFO spec defines.
     public static func isEditable(id: String) -> Bool {
         !id.contains { $0.isASCII && $0.isLowercase }
+    }
+
+    /// Whether a file of `fileType` can have field `id` edited: as ``isEditable(id:)``, but for a
+    /// CAF any field except a date, whose format the CAF spec fixes.
+    public static func isEditable(id: String, in fileType: AudioFileType?) -> Bool {
+        guard fileType == .caf else { return isEditable(id: id) }
+        return isCAFField(id) && !id.hasSuffix(" date")
     }
 
     /// The field changes that turn `other` into these, keyed by INFO ID, named
