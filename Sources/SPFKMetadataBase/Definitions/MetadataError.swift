@@ -20,12 +20,23 @@ public enum MetadataError: LocalizedError, Hashable, Sendable {
     case removeFailed(MetadataComponent, URL)
     /// The file could not be written at all, so nothing in it changed.
     case saveFailed(URL)
+    /// The file could not be written at all for a reason of its own, so nothing in it changed.
+    /// Retrying cannot succeed.
+    case unwritable(UnwritableReason, URL)
     /// The container has no writer for these flags. Retrying cannot succeed.
     case unstorable(UTType?, Set<MetadataDirtyFlag>)
     /// A save that wrote `written` and left the rest as the file has it, each part for the reason in
     /// `failures`: not read, not written, or `unstorable`. `written` is empty when the file was not
     /// touched.
     case incompleteSave(written: Set<MetadataComponent>, failures: [MetadataError])
+
+    public enum UnwritableReason: Hashable, Sendable {
+        /// The recording was never finished: its audio runs to the end of the file, so anything
+        /// added would become audio.
+        case unfinishedRecording
+        /// The chunks do not end where the file does, as in a truncated file.
+        case malformedChunks
+    }
 
     public var errorDescription: String? {
         switch self {
@@ -59,6 +70,12 @@ public enum MetadataError: LocalizedError, Hashable, Sendable {
 
         case let .saveFailed(url):
             return "Failed to save \(url.path)"
+
+        case let .unwritable(.unfinishedRecording, url):
+            return "Failed to save \(url.path): the recording was never finished"
+
+        case let .unwritable(.malformedChunks, url):
+            return "Failed to save \(url.path): the file is damaged or incomplete"
 
         case let .unstorable(fileType, flags):
             let name = fileType.map(Self.name(of:)) ?? "These"

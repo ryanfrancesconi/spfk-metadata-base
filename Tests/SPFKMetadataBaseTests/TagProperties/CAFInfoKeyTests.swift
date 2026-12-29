@@ -54,4 +54,18 @@ struct CAFInfoKeyTests {
     func theFullestDateOfTheYearIsRead(info: [String: String], date: String) {
         #expect(TagData(cafInfo: info).tags == [.date: date])
     }
+
+    /// Both keys are always named, so the one a new date does not use cannot bring the old date back.
+    @Test(arguments: [
+        ("2026", "2026", ""),
+        ("2026-12", "2026", "2026-12"),
+        ("2026-12-29T13:59:02", "2026", "2026-12-29T13:59:02"),
+        // No seconds is not a format the CAF spec has.
+        ("2026-12-29T13:59", "2026", "2026-12-29"),
+        ("circa 1970", "circa 1970", ""),
+        (nil, "", ""),
+    ] as [(String?, String, String)])
+    func aDateIsWrittenToBothKeys(date: String?, year: String, recorded: String) {
+        #expect(CAFInfoKey.values(forDate: date) == ["year": year, "recorded date": recorded])
+    }
 }

@@ -66,6 +66,21 @@ extension TagData {
     }
 }
 
+extension CAFInfoKey {
+    /// The `info` values that hold `date`, an empty one removing its key: the year alone in ``year``,
+    /// and as much of a longer date as the CAF spec has a format for in ``recordedDate`` beside it.
+    /// Text that begins with no year goes in ``year`` as it is.
+    public static func values(forDate date: String?) -> [String: String] {
+        let date = date ?? ""
+        let recorded = date.prefixMatch(of: /[0-9]{4}-[0-9]{2}(-[0-9]{2}(T[0-9]{2}:[0-9]{2}:[0-9]{2})?)?/)
+
+        return [
+            year.rawValue: recorded == nil ? date : String(date.prefix(4)),
+            recordedDate.rawValue: recorded.map { String($0.output.0) } ?? "",
+        ]
+    }
+}
+
 extension RIFFInfoFields {
     /// The keys of a CAF's `info` strings that Apple does not define, without the private ones
     /// (a leading period), which are not for display.
@@ -77,7 +92,9 @@ extension RIFFInfoFields {
         }
     }
 
-    static func isCAFField(_ name: String) -> Bool {
+    /// Whether a CAF's `info` key is one of these fields: not Apple's, whose values are the tags' or
+    /// describe the encoding, and not private.
+    public static func isCAFField(_ name: String) -> Bool {
         !name.hasPrefix(".") && CAFInfoKey(rawValue: name) == nil
     }
 }
