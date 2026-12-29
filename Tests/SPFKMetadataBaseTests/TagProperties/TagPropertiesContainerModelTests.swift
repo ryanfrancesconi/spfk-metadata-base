@@ -27,6 +27,28 @@ struct TagPropertiesContainerModelTests {
         #expect(data.contains(keys: []))
     }
 
+    // MARK: - Time signature
+
+    @Test(arguments: [("4 / 4", "4/4"), (" 6/8 ", "6/8"), ("4/4", "4/4"), ("4/3", "4/3"), ("4 / 4 swing", "4 / 4 swing"), ("", "")])
+    func anEditedTimeSignatureIsStoredInOneSpelling(typed: String, stored: String) {
+        var data = TagData()
+        data.set(tag: .timeSignature, value: typed)
+        #expect(data.tags[.timeSignature] == stored)
+
+        data[.timeSignature] = nil
+        data[.timeSignature] = typed
+        #expect(data.tags[.timeSignature] == stored)
+    }
+
+    @Test func aTimeSignatureReadFromAFileIsKeptAsRead() {
+        var data = TagData()
+        data.set(taglibKey: TagKey.timeSignature.taglibKey, value: "4 / 4")
+        data.set(tag: .title, value: "Edited")
+        #expect(data.tags[.timeSignature] == "4 / 4")
+
+        #expect(TagData(cafInfo: ["time signature": "4 / 4"]).tags[.timeSignature] == "4 / 4")
+    }
+
     // MARK: - set(taglibKey:value:)
 
     @Test func setTaglibKeyKnown() {

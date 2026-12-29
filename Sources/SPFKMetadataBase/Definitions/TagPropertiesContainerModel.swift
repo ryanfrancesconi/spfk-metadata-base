@@ -20,7 +20,7 @@ public protocol TagPropertiesContainerModel: CustomStringConvertible {
 
 extension TagPropertiesContainerModel {
     /// Writes through ``TagKey/storedValue(_:notation:)``, so an ``TagKey/initialKey`` is stored
-    /// in the standard notation.
+    /// in the standard notation and a ``TagKey/timeSignature`` as `4/4`.
     public subscript(key: TagKey) -> String? {
         get { tags[key] }
         set {
@@ -80,7 +80,8 @@ extension TagPropertiesContainerModel {
     }
 
     /// Sets a standard tag value. Pass `nil` to remove the tag. An ``TagKey/initialKey`` is
-    /// stored in the standard notation (``TagKey/storedValue(_:notation:)``).
+    /// stored in the standard notation and a ``TagKey/timeSignature`` as `4/4`
+    /// (``TagKey/storedValue(_:notation:)``).
     public mutating func set(tag key: TagKey, value: String?) {
         tags[key] = value.map { key.storedValue($0) }
     }
