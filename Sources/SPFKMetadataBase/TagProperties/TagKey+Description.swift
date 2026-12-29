@@ -43,6 +43,9 @@ extension TagKey {
         case .producedNotice:
             "Intended to hold a notice regarding the production of the audio file, such as licensing, recording, or production credits, often starting with a year. (e.g., 2026 Production Company Name)"
 
+        case .timeSignature:
+            "The musical meter. (e.g., 4/4)"
+
         case .loudnessIntegrated:
             "The average loudness over the entire duration of a track."
 

@@ -128,6 +128,9 @@ public enum TagKey: String, CaseIterable, Codable, Comparable, Sendable {
     case ucsSubcategory
     case ucsCatID
 
+    /// The meter, such as `4/4`.
+    case timeSignature
+
     // RIFF INFO fields with no standard ID3 frame
 
     case archivalLocation
