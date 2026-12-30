@@ -184,6 +184,8 @@ extension String {
     /// Drops U+0000-U+001F except tab, line feed and carriage return. Format characters such as
     /// zero-width joiners and bidi marks are kept.
     var removingC0ControlsExceptLineBreaksAndTabs: String {
+        guard utf8.contains(where: { $0 < 0x20 }) else { return self }
+
         var scalars = String.UnicodeScalarView()
         for scalar in unicodeScalars where scalar.value >= 0x20 || scalar == "\t" || scalar == "\n" || scalar == "\r" {
             scalars.append(scalar)

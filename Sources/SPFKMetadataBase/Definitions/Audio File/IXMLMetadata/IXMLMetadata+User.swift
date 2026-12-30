@@ -1,8 +1,8 @@
 // Copyright Ryan Francesconi. All Rights Reserved. Revision History at https://github.com/ryanfrancesconi/spfk-metadata-base
 
 import Foundation
-import AEXML
 import SPFKBase
+import SPFKXML
 
 /// Full set of user-defined fields from the iXML `<USER>` container.
 ///
@@ -116,7 +116,7 @@ extension IXMLMetadata {
         let root = doc.root
         var fields = IXMLUserFields()
         for (keyPath, name) in iXMLUserFieldMap {
-            fields[keyPath: keyPath] = root[name].value
+            fields[keyPath: keyPath] = root.first(name)?.text
         }
         return fields.isEmpty ? nil : fields
     }
@@ -126,34 +126,8 @@ extension IXMLMetadata {
     /// Merges into ``userContent``, creating it if needed; other vendors' elements are kept.
     /// Content that does not parse is left as it is and the fields are not written.
     public mutating func setUserFields(_ fields: IXMLUserFields) {
-        let doc: AEXMLDocument
-        if let existing = userContent {
-            do {
-                doc = try Self.document(xml: existing)
-            } catch {
-                Log.error("USER content does not parse, fields not written:", error)
-                return
-            }
-        } else {
-            doc = AEXMLDocument()
-            doc.addChild(name: IXMLElement.user.rawValue)
-        }
-
-        let root = doc.root
-        for (keyPath, name) in iXMLUserFieldMap {
-            setUserElement(in: root, name: name, value: fields[keyPath: keyPath])
-        }
-
-        userContent = doc.serialized
-    }
-
-    // MARK: - Private helpers
-
-    private func setUserElement(in parent: AEXMLElement, name: String, value: String?) {
-        if let existing = parent.children.first(where: { $0.name == name }) {
-            existing.value = value
-        } else if let value {
-            parent.addChild(name: name, value: value)
-        }
+        let values = iXMLUserFieldMap.map { (name: $0.xmlName, value: fields[keyPath: $0.keyPath]) }
+        guard let content = Self.container(.user, content: userContent, setting: values) else { return }
+        userContent = content
     }
 }

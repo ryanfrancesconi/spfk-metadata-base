@@ -1,15 +1,17 @@
 // Copyright Ryan Francesconi. All Rights Reserved. Revision History at https://github.com/ryanfrancesconi/spfk-metadata-base
 
-import AEXML
 import Foundation
 import SPFKAudioBase
 import SPFKBase
+import SPFKXML
 
 /// iXML (BWFXML) chunk metadata, per http://www.gallery.co.uk/ixml/. Parse with ``init(xml:)``;
 /// ``xml`` writes the modeled properties back into the parsed document.
+///
+/// Two are equal when their documents hold the same values, whatever their comments and layout.
 public struct IXMLMetadata: Equatable, Sendable {
     public static func == (lhs: IXMLMetadata, rhs: IXMLMetadata) -> Bool {
-        lhs.rendered == rhs.rendered
+        lhs.values == rhs.values
     }
 
     /// The text parsed from. ``xml`` applies the modeled values to a fresh parse of it, so unmodeled
@@ -130,7 +132,7 @@ public struct IXMLMetadata: Equatable, Sendable {
     // MARK: - Initialization
 
     public init() {
-        source = Self.emptyDocument().document.serialized
+        source = Self.emptyDocument.serialized
     }
 
     /// Throws when the string is not well-formed XML.
@@ -138,114 +140,98 @@ public struct IXMLMetadata: Equatable, Sendable {
         try self.init(document: Self.document(xml: xml), source: xml)
     }
 
-    static func emptyDocument() -> (document: AEXMLDocument, root: AEXMLElement) {
-        let doc = AEXMLDocument()
-        return (doc, doc.addChild(name: IXMLElement.bwfxml.rawValue))
+    static var emptyDocument: MarkupDocument {
+        MarkupDocument(root: MarkupElement(name: IXMLElement.bwfxml.rawValue))
     }
 
-    /// Parses without trimming, so every value keeps its text as read -- line breaks and edge
-    /// spaces included -- through an edit of any other field.
-    ///
     /// A `&` that begins no entity is read as text, as some catalogers write it unescaped.
-    static func document(xml: String) throws -> AEXMLDocument {
-        var options = AEXMLOptions()
-        options.parserSettings.shouldTrimWhitespace = false
-
-        do {
-            return try AEXMLDocument(xml: xml, options: options)
-        } catch {
-            let escaped = xml.replacingOccurrences(
-                of: #"&(?![A-Za-z_][A-Za-z0-9._-]*;|#[0-9]+;|#x[0-9A-Fa-f]+;)"#,
-                with: "&amp;",
-                options: .regularExpression
-            )
-
-            guard escaped != xml, let doc = try? AEXMLDocument(xml: escaped, options: options) else { throw error }
-            return doc
-        }
+    static func document(xml: String) throws -> MarkupDocument {
+        try MarkupDocument(xml: xml, escapesStrayAmpersands: true)
     }
 
-    /// Expects a `<BWFXML>` root. Later changes to `doc` are not seen.
-    public init(document doc: AEXMLDocument) {
-        self.init(document: doc, source: doc.serialized)
+    /// Expects a `<BWFXML>` root.
+    public init(document: MarkupDocument) {
+        self.init(document: document, source: document.serialized)
     }
 
-    private init(document doc: AEXMLDocument, source: String) {
+    private init(document: MarkupDocument, source: String) {
         self.source = source
 
-        guard let root = doc.root[.bwfxml] ?? nonErrorRoot(doc) else {
+        guard let path = Self.modeledPath(in: document.root) else {
             Log.error("Failed to find BWFXML root element")
             return
         }
 
-        version = root[.ixmlVersion]?.value
-        project = root[.project]?.value
-        scene = root[.scene]?.value
-        take = root[.take]?.value
-        tape = root[.tape]?.value
-        familyUID = root[.familyUID]?.value
-        familyName = root[.familyName]?.value
-        fileUID = root[.fileUID]?.value
-        note = root[.note]?.value
-        circled = root[.circled]?.value
-        wildTrack = root[.wildTrack]?.value
+        let root = document.root[path]
+
+        version = root[.ixmlVersion]?.text
+        project = root[.project]?.text
+        scene = root[.scene]?.text
+        take = root[.take]?.text
+        tape = root[.tape]?.text
+        familyUID = root[.familyUID]?.text
+        familyName = root[.familyName]?.text
+        fileUID = root[.fileUID]?.text
+        note = root[.note]?.text
+        circled = root[.circled]?.text
+        wildTrack = root[.wildTrack]?.text
 
         if let speed = root[.speed] {
-            masterSpeed = speed[.masterSpeed]?.value
-            currentSpeed = speed[.currentSpeed]?.value
-            timecodeRate = speed[.timecodeRate]?.value
-            timecodeFlag = speed[.timecodeFlag]?.value
-            fileSampleRate = speed[.fileSampleRate]?.value
-            audioBitDepth = speed[.audioBitDepth]?.value
-            digitizerSampleRate = speed[.digitizerSampleRate]?.value
-            timestampSamplesSinceMidnightHi = speed[.timestampSamplesSinceMidnightHi]?.value
-            timestampSamplesSinceMidnightLo = speed[.timestampSamplesSinceMidnightLo]?.value
-            timestampSampleRate = speed[.timestampSampleRate]?.value
+            masterSpeed = speed[.masterSpeed]?.text
+            currentSpeed = speed[.currentSpeed]?.text
+            timecodeRate = speed[.timecodeRate]?.text
+            timecodeFlag = speed[.timecodeFlag]?.text
+            fileSampleRate = speed[.fileSampleRate]?.text
+            audioBitDepth = speed[.audioBitDepth]?.text
+            digitizerSampleRate = speed[.digitizerSampleRate]?.text
+            timestampSamplesSinceMidnightHi = speed[.timestampSamplesSinceMidnightHi]?.text
+            timestampSamplesSinceMidnightLo = speed[.timestampSamplesSinceMidnightLo]?.text
+            timestampSampleRate = speed[.timestampSampleRate]?.text
         }
 
         if let trackList = root[.trackList] {
-            tracks = parseTracks(trackList: trackList)
+            tracks = Self.parseTracks(trackList: trackList)
         }
 
         if let loudness = root[.loudness] {
-            loudnessDescription = parseLoudness(element: loudness)
+            loudnessDescription = Self.parseLoudness(element: loudness)
         }
 
         if let bext = root[.bext] {
-            bextVersion = bext[.bextVersion]?.value
-            bextDescriptionText = bext[.bextDescription]?.value
-            bextOriginator = bext[.bextOriginator]?.value
-            bextOriginatorReference = bext[.bextOriginatorReference]?.value
-            bextOriginationDate = bext[.bextOriginationDate]?.value
-            bextOriginationTime = bext[.bextOriginationTime]?.value
-            bextTimeReferenceLow = bext[.bextTimeReferenceLow]?.value
-            bextTimeReferenceHigh = bext[.bextTimeReferenceHigh]?.value
-            bextCodingHistory = bext[.bextCodingHistory]?.value
-            bextUMID = bext[.bextUMID]?.value
+            bextVersion = bext[.bextVersion]?.text
+            bextDescriptionText = bext[.bextDescription]?.text
+            bextOriginator = bext[.bextOriginator]?.text
+            bextOriginatorReference = bext[.bextOriginatorReference]?.text
+            bextOriginationDate = bext[.bextOriginationDate]?.text
+            bextOriginationTime = bext[.bextOriginationTime]?.text
+            bextTimeReferenceLow = bext[.bextTimeReferenceLow]?.text
+            bextTimeReferenceHigh = bext[.bextTimeReferenceHigh]?.text
+            bextCodingHistory = bext[.bextCodingHistory]?.text
+            bextUMID = bext[.bextUMID]?.text
         }
 
         if let history = root[.history] {
-            originalFilename = history[.originalFilename]?.value
-            parentFilename = history[.parentFilename]?.value
-            parentUID = history[.parentUID]?.value
+            originalFilename = history[.originalFilename]?.text
+            parentFilename = history[.parentFilename]?.text
+            parentUID = history[.parentUID]?.text
         }
 
-        if let user = root[.user], user.children.isNotEmpty {
+        if let user = root[.user], user.hasElements {
             userContent = user.serialized
         }
 
-        if let aswg = root[.aswg], aswg.children.isNotEmpty {
+        if let aswg = root[.aswg], aswg.hasElements {
             aswgContent = aswg.serialized
         }
 
-        if let steinberg = root[.steinberg], steinberg.children.isNotEmpty {
+        if let steinberg = root[.steinberg], steinberg.hasElements {
             steinbergContent = steinberg.serialized
         }
 
         if let location = root[.location] {
-            locationGPS = location[.locationGPS]?.value
-            locationAltitude = location[.locationAltitude]?.value
-            locationTime = location[.locationTime]?.value
+            locationGPS = location[.locationGPS]?.text
+            locationAltitude = location[.locationAltitude]?.text
+            locationTime = location[.locationTime]?.text
         }
     }
 }
@@ -253,31 +239,24 @@ public struct IXMLMetadata: Equatable, Sendable {
 // MARK: - Private Helpers
 
 extension IXMLMetadata {
-    /// `doc.root` is the first child; this covers a document whose root is BWFXML itself.
-    func nonErrorRoot(_ doc: AEXMLDocument) -> AEXMLElement? {
-        let root = doc.root
-        guard root.error == nil, root.name == IXMLElement.bwfxml.rawValue else {
-            return nil
-        }
-        return root
+    /// The `BWFXML` element the properties are read from: a child of the root, else the root itself.
+    static func modeledPath(in root: MarkupElement) -> IndexPath? {
+        let name = IXMLElement.bwfxml.rawValue
+        if let index = root.indices(named: name).first { return [index] }
+        return root.name == name ? [] : nil
     }
 
-    private func parseTracks(trackList: AEXMLElement) -> [Track]? {
-        guard let trackElements = trackList[.track]?.all else { return nil }
-
-        var result = [Track]()
-
-        for element in trackElements {
-            let track = Track(
-                channelIndex: element[.channelIndex]?.value,
-                interleaveIndex: element[.interleaveIndex]?.value,
-                name: element[.name]?.value,
-                function: element[.function]?.value
+    static func parseTracks(trackList: MarkupElement) -> [Track]? {
+        let tracks = trackList.elements(named: IXMLElement.track.rawValue).map { element in
+            Track(
+                channelIndex: element[.channelIndex]?.text,
+                interleaveIndex: element[.interleaveIndex]?.text,
+                name: element[.name]?.text,
+                function: element[.function]?.text
             )
-            result.append(track)
         }
 
-        return result.isEmpty ? nil : result
+        return tracks.isEmpty ? nil : tracks
     }
 
     /// Values are stored untrimmed, so a number is parsed from the trimmed text.
@@ -285,12 +264,12 @@ extension IXMLMetadata {
         value.flatMap { T($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
     }
 
-    func parseLoudness(element: AEXMLElement) -> LoudnessDescription? {
-        let integrated: Float64? = Self.number(element[.loudnessValue]?.value)
-        let range: Float64? = Self.number(element[.loudnessRange]?.value)
-        let truePeak: Float32? = Self.number(element[.maxTruePeakLevel]?.value)
-        let momentary: Float64? = Self.number(element[.maxMomentary]?.value)
-        let shortTerm: Float64? = Self.number(element[.maxShortTerm]?.value)
+    static func parseLoudness(element: MarkupElement) -> LoudnessDescription? {
+        let integrated: Float64? = number(element[.loudnessValue]?.text)
+        let range: Float64? = number(element[.loudnessRange]?.text)
+        let truePeak: Float32? = number(element[.maxTruePeakLevel]?.text)
+        let momentary: Float64? = number(element[.maxMomentary]?.text)
+        let shortTerm: Float64? = number(element[.maxShortTerm]?.text)
 
         let desc = LoudnessDescription(
             loudnessIntegrated: integrated,
@@ -302,5 +281,4 @@ extension IXMLMetadata {
 
         return desc == LoudnessDescription() ? nil : desc
     }
-
 }

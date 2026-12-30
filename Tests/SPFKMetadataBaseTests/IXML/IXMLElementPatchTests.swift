@@ -121,4 +121,44 @@ struct IXMLElementPatchTests {
         let xml = "<BWFXML><!-- kept --><PROJECT>Film</PROJECT></BWFXML>"
         #expect(try IXMLElementPatch(remove: ["BWFXML/ABSENT"]).applied(to: xml) == xml)
     }
+
+    private let laidOut = """
+    <BWFXML>
+      <!-- Recorder 7 -->
+      <PROJECT>Film</PROJECT>
+      <NOTE><![CDATA[a < b]]></NOTE>
+      <VENDOR>
+         <MAKER>Acme</MAKER>
+         <BUILD><NUMBER>7</NUMBER></BUILD>
+      </VENDOR>
+    </BWFXML>
+    """
+
+    @Test func aPatchChangesNothingElse() throws {
+        let patched = try IXMLElementPatch(set: ["BWFXML/PROJECT": "Series"]).applied(to: laidOut)
+        #expect(patched == laidOut.replacingOccurrences(of: "Film", with: "Series"))
+    }
+
+    @Test func settingAValueToItselfReturnsTheDocumentAsGiven() throws {
+        let xml = laidOut + "\r\n"
+        #expect(try IXMLElementPatch(set: ["BWFXML/NOTE": "a < b"]).applied(to: xml) == xml)
+    }
+
+    /// The set adds an element beside the one removed, which may not move the removal.
+    @Test func aSetAndARemovalUnderOneParent() throws {
+        let patched = try IXMLElementPatch(
+            set: ["BWFXML/VENDOR/BUILD/NUMBER": "8", "BWFXML/VENDOR/MODEL": "X"],
+            remove: ["BWFXML/VENDOR/MAKER"]
+        ).applied(to: laidOut)
+
+        #expect(patched == laidOut
+            .replacingOccurrences(of: "     <MAKER>Acme</MAKER>\n", with: "")
+            .replacingOccurrences(of: "7</NUMBER></BUILD>", with: "8</NUMBER></BUILD>\n     <MODEL>X</MODEL>"))
+    }
+
+    @Test(arguments: [["BWFXML/VENDOR/BUILD", "BWFXML/VENDOR"], ["BWFXML/VENDOR", "BWFXML/VENDOR/BUILD/NUMBER", "BWFXML/VENDOR/BUILD"]])
+    func aRemovalInsideAnother(paths: [String]) throws {
+        let patched = try IXMLElementPatch(remove: paths).applied(to: laidOut)
+        #expect(try values(patched) == ["BWFXML/PROJECT": "Film", "BWFXML/NOTE": "a < b"])
+    }
 }

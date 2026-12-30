@@ -59,7 +59,7 @@ final class IXMLMetadataLaneNamesTests {
 
         let parsed = try IXMLMetadata(xml: ixml.xml)
         let trackList = try #require(IXMLMetadata.document(xml: parsed.xml).root[.trackList])
-        #expect(trackList[.trackCount]?.value == "3")
+        #expect(trackList[.trackCount]?.text == "3")
         #expect(parsed.laneNames(count: 3) == ["Boom", "", "Lav"])
     }
 

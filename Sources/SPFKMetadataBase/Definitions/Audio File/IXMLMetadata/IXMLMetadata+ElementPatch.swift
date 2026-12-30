@@ -1,8 +1,8 @@
 // Copyright Ryan Francesconi. All Rights Reserved. Revision History at https://github.com/ryanfrancesconi/spfk-metadata-base
 
-import AEXML
 import Foundation
 import SPFKBase
+import SPFKXML
 
 /// Named element changes applied to an iXML document, by ``IXMLMetadata/elementValues`` paths.
 ///
@@ -35,15 +35,10 @@ public struct IXMLElementPatch: Sendable {
     }
 
     /// The patched document, serialized; `xml` itself when nothing changes. `""` is a new document.
-    ///
-    /// Any change re-serializes the whole document, which drops comments and CDATA.
     public func applied(to xml: String) throws(Failure) -> String {
-        let document: AEXMLDocument
+        var document = IXMLMetadata.emptyDocument
 
-        if xml.trimmed.isEmpty {
-            document = AEXMLDocument()
-            document.addChild(name: IXMLElement.bwfxml.rawValue)
-        } else {
+        if !xml.trimmed.isEmpty {
             do {
                 document = try IXMLMetadata.document(xml: xml)
             } catch {
@@ -51,13 +46,15 @@ public struct IXMLElementPatch: Sendable {
             }
         }
 
-        guard let root = IXMLMetadata.bwfxmlRoot(of: document) else {
+        let root = document.root
+
+        guard let base = IXMLMetadata.bwfxmlPath(in: root) else {
             throw Failure(refusals: [Refusal(path: IXMLElement.bwfxml.rawValue, reason: "the document has no BWFXML element")])
         }
 
         var refusals: [Refusal] = []
         var sets: [(Target, String)] = []
-        var removals: [AEXMLElement] = []
+        var removals: [IndexPath] = []
 
         for (path, value) in set.sorted(by: { $0.key < $1.key }) {
             do throws(Refused) {
@@ -65,8 +62,8 @@ public struct IXMLElementPatch: Sendable {
                 if let parent = set.keys.first(where: { path.hasPrefix("\($0)/") }) { throw Refused("its ancestor \(parent) is also set") }
                 guard value.isNotEmpty else { throw Refused("empty; use remove to remove it") }
 
-                let target = try Self.resolve(path, root: root)
-                try target.checkSettable()
+                let target = try Self.resolve(path, in: root, from: base)
+                try target.checkSettable(in: root)
                 sets.append((target, value))
             } catch {
                 refusals.append(Refusal(path: path, reason: error.reason))
@@ -75,26 +72,24 @@ public struct IXMLElementPatch: Sendable {
 
         for path in remove {
             do throws(Refused) {
-                guard case let .existing(element) = try Self.resolve(path, root: root) else { continue }
-                guard element !== root else { throw Refused("BWFXML can't be removed") }
-                removals.append(element)
+                guard case let .existing(target) = try Self.resolve(path, in: root, from: base) else { continue }
+                guard target != base else { throw Refused("BWFXML can't be removed") }
+                removals.append(target)
             } catch {
                 refusals.append(Refusal(path: path, reason: error.reason))
             }
         }
 
         guard refusals.isEmpty else { throw Failure(refusals: refusals) }
-        guard sets.isNotEmpty || removals.isNotEmpty else { return xml }
 
+        // An added element moves no resolved path; a removal does, so removals come last.
         for (target, value) in sets {
-            target.element().value = value
+            target.set(value, in: &document.root)
         }
 
-        for element in removals {
-            element.removeFromParent()
-        }
+        document.root.remove(at: removals)
 
-        return document.serialized
+        return document.root == root ? xml : IXMLMetadata.serialized(document, from: xml)
     }
 }
 
@@ -109,20 +104,22 @@ extension IXMLElementPatch {
         }
     }
 
+    /// Positions from the document's root.
     private enum Target {
-        case existing(AEXMLElement)
+        case existing(IndexPath)
 
         /// `names` are created under `parent`; `isIndexed` when one of them is numbered.
-        case missing(parent: AEXMLElement, names: [String], isIndexed: Bool)
+        case missing(parent: IndexPath, names: [String], isIndexed: Bool)
 
-        func checkSettable() throws(Refused) {
+        func checkSettable(in root: MarkupElement) throws(Refused) {
             switch self {
-            case let .existing(element):
-                guard element.children.isEmpty else { throw Refused("has child elements; set its leaves") }
+            case let .existing(path):
+                guard !root[path].hasElements else { throw Refused("has child elements; set its leaves") }
 
-            case let .missing(parent, names, isIndexed):
+            case let .missing(path, names, isIndexed):
+                let parent = root[path]
                 guard !isIndexed else { throw Refused("no such element; a patch never creates a numbered element") }
-                guard parent.children.isNotEmpty || (parent.value ?? "").isEmpty else {
+                guard parent.hasElements || (parent.trimmedText ?? "").isEmpty else {
                     throw Refused("\(parent.name) holds text, so it can't take child elements")
                 }
                 guard names.allSatisfy({ $0.wholeMatch(of: /[A-Za-z_][A-Za-z0-9._-]*/) != nil }) else {
@@ -131,43 +128,52 @@ extension IXMLElementPatch {
             }
         }
 
-        /// The target element, creating it and its missing ancestors. An ancestor another set
-        /// already created is reused.
-        func element() -> AEXMLElement {
+        /// Creates the element and its missing ancestors. An ancestor another set already created
+        /// is reused.
+        func set(_ value: String, in root: inout MarkupElement) {
             switch self {
-            case let .existing(element):
-                return element
+            case let .existing(path):
+                root.update(at: path) { $0.text = value }
 
             case let .missing(parent, names, _):
-                return names.reduce(parent) { current, name in
-                    current.children.first { $0.name == name } ?? current.addChild(name: name)
-                }
+                root.update(at: parent) { Self.set(value, at: names[...], in: &$0) }
             }
+        }
+
+        private static func set(_ value: String, at names: ArraySlice<String>, in element: inout MarkupElement) {
+            guard let name = names.first else {
+                element.text = value
+                return
+            }
+
+            element.updateOrAdd(name) { set(value, at: names.dropFirst(), in: &$0) }
         }
     }
 
-    private static func resolve(_ path: String, root: AEXMLElement) throws(Refused) -> Target {
-        let segments = path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
-        guard segments.first == root.name, segments.allSatisfy(\.isNotEmpty) else {
-            throw Refused("not a path from \(root.name)")
-        }
+    private static func resolve(_ path: String, in root: MarkupElement, from base: IndexPath) throws(Refused) -> Target {
+        var current = root[base]
+        var position = base
 
-        var current = root
+        let segments = path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        guard segments.first == current.name, segments.allSatisfy(\.isNotEmpty) else {
+            throw Refused("not a path from \(current.name)")
+        }
 
         for (index, segment) in segments.enumerated().dropFirst() {
             if let match = IXMLMetadata.pathSegments(of: current).first(where: { $0.segment == segment }) {
                 current = match.child
+                position.append(match.index)
                 continue
             }
 
-            if current.children.filter({ $0.name == segment }).count > 1 {
+            if current.indices(named: segment).count > 1 {
                 throw Refused("\(segment) is repeated; number it \(segment)[n]")
             }
 
             let names = Array(segments[index...])
-            return .missing(parent: current, names: names, isIndexed: names.contains { $0.contains("[") })
+            return .missing(parent: position, names: names, isIndexed: names.contains { $0.contains("[") })
         }
 
-        return .existing(current)
+        return .existing(position)
     }
 }

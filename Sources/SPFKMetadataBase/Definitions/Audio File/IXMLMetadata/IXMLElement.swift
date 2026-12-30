@@ -1,9 +1,9 @@
 // Copyright Ryan Francesconi. All Rights Reserved. Revision History at https://github.com/ryanfrancesconi/spfk-metadata-base
 
-import AEXML
 import Foundation
+import SPFKXML
 
-/// iXML element names (http://www.gallery.co.uk/ixml/), read through the `AEXMLElement` subscript below.
+/// iXML element names (http://www.gallery.co.uk/ixml/), read through the `MarkupElement` subscript below.
 public enum IXMLElement: String, Sendable {
     // MARK: - Root
 
@@ -109,11 +109,9 @@ public enum IXMLElement: String, Sendable {
     case locationTime = "TIME"
 }
 
-extension AEXMLElement {
-    /// Type-safe subscript for iXML element access.
-    public subscript(key: IXMLElement) -> AEXMLElement? {
-        let value = self[key.rawValue]
-        guard value.error == nil else { return nil }
-        return value
+extension MarkupElement {
+    /// The first child element with this name.
+    public subscript(key: IXMLElement) -> MarkupElement? {
+        first(key.rawValue)
     }
 }
