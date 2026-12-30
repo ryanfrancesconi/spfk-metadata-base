@@ -10,8 +10,10 @@ public enum AppleLoopKey: String, CaseIterable, Sendable {
     case descriptors
     case genre
     case keySignature = "key signature"
+
     /// `major`, `minor`, or for a root that is not one of them `both`, `neither` or `any`.
     case keyType = "key type"
+
     case subcategory
     case timeSignature = "time signature"
 
