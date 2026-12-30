@@ -86,6 +86,42 @@ extension TagData {
     }
 }
 
+// MARK: - Write
+
+extension AppleLoopKey {
+    /// The strings of `strings`, an Apple Loop's, that an edit from `stored` to `tags` changes. Only
+    /// keys the loop has are named, a removed tag as an empty string.
+    ///
+    /// The time signature and beat count are what the loop's tempo follows, so neither is emptied nor
+    /// set to text that is not one; a key that does not parse leaves the loop's as it is.
+    public static func changes(to strings: [String: String], from stored: TagData, to tags: TagData) -> [String: String] {
+        var changes: [String: String] = [:]
+
+        for key in allCases where strings[key.rawValue] != nil && key != .keyType {
+            let value = key.value(in: tags)
+            guard value != key.value(in: stored) else { continue }
+
+            switch key {
+            case .keySignature:
+                changes.merge(keyStrings(for: value, storedType: strings[keyType.rawValue])) { $1 }
+            case .timeSignature:
+                changes[key.rawValue] = value.flatMap(TimeSignature.init(parsing:))?.stringValue
+            case .beatCount:
+                changes[key.rawValue] = value.flatMap(Int.init).flatMap { $0 > 0 ? String($0) : nil }
+            default:
+                changes[key.rawValue] = value ?? ""
+            }
+        }
+
+        return changes.filter { strings[$0.key] != nil && strings[$0.key] != $0.value }
+    }
+
+    private func value(in tags: TagData) -> String? {
+        if let tagKey { return tags.tags[tagKey].flatMap { $0.isEmpty ? nil : $0 } }
+        return customTag.flatMap { tags.customTag(ignoringCaseOf: $0) }
+    }
+}
+
 // MARK: - Key
 
 extension AppleLoopKey {
@@ -104,5 +140,25 @@ extension AppleLoopKey {
         }
 
         return key.string(in: .standard)
+    }
+
+    /// The signature and type that hold `value`, empty for a value that does not parse.
+    private static func keyStrings(for value: String?, storedType: String?) -> [String: String] {
+        guard let value, !OrganizeMusicalKeyPlanner.offKeyValues.contains(value.lowercased()) else {
+            return [keySignature.rawValue: "", keyType.rawValue: "neither"]
+        }
+
+        guard let key = MusicalKeyValue.parse(value) else { return [:] }
+
+        let root = MusicalKeyValue(name: key.value.name, tonality: .unknown)
+        let type: String
+
+        switch key.value.tonality {
+        case .minor: type = minor
+        case .major: type = major
+        case .unknown: type = storedType.flatMap { [minor, major, ""].contains($0) ? nil : $0 } ?? "both"
+        }
+
+        return [keySignature.rawValue: root.string(in: .standard, flats: key.spellsWithFlats) ?? "", keyType.rawValue: type]
     }
 }

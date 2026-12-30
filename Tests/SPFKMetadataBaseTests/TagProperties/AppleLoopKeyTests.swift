@@ -52,4 +52,43 @@ struct AppleLoopKeyTests {
             tags: [.genre: "Dubstep", .timeSignature: "6/8"], customTags: ["CATEGORY": "Keyboards"]
         ))
     }
+
+    // MARK: - Write
+
+    private func changes(_ strings: [String: String] = strings, _ edit: (inout TagData) -> Void) -> [String: String] {
+        let stored = TagData(appleLoop: strings)
+        var tags = stored
+        edit(&tags)
+        return AppleLoopKey.changes(to: strings, from: stored, to: tags)
+    }
+
+    @Test func anEditNamesOnlyTheStringsItChanges() {
+        #expect(changes { $0.tags[.title] = "Not a loop string" }.isEmpty)
+        #expect(changes { $0.tags[.genre] = nil; $0.customTags["CATEGORY"] = "Drums" } == ["genre": "", "category": "Drums"])
+        #expect(changes(["genre": "Funk"]) { $0.tags[.initialKey] = "C Minor"; $0.customTags["CATEGORY"] = "Drums" }.isEmpty)
+    }
+
+    /// The loop follows the project tempo from these two.
+    @Test func theTempoStringsAreNeverMadeUnreadable() {
+        #expect(changes { $0.tags[.timeSignature] = nil; $0.customTags["BEAT COUNT"] = nil }.isEmpty)
+        #expect(changes { $0.tags[.timeSignature] = "waltz"; $0.customTags["BEAT COUNT"] = "0" }.isEmpty)
+        #expect(changes { $0.tags[.timeSignature] = "6 / 8"; $0.customTags["BEAT COUNT"] = "16" } == ["time signature": "6/8", "beat count": "16"])
+    }
+
+    @Test(arguments: [
+        ("F# Major", ["key signature": "F#", "key type": "major"]),
+        ("Bbm", ["key signature": "Bb"]),
+        ("8A", ["key signature": "A"]),
+        ("D", ["key signature": "D", "key type": "both"]),
+        ("o", ["key signature": "", "key type": "neither"]),
+        (nil, ["key signature": "", "key type": "neither"]),
+        ("mostly C", [:]),
+    ] as [(String?, [String: String])])
+    func anEditedKeyIsSplit(key: String?, strings: [String: String]) {
+        #expect(changes { $0.tags[.initialKey] = key } == strings)
+    }
+
+    @Test func anEditedRootKeepsATypeThatIsNeither() {
+        #expect(changes(["key signature": "F", "key type": "neither"]) { $0.tags[.initialKey] = "G" } == ["key signature": "G"])
+    }
 }
