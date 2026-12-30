@@ -63,6 +63,16 @@ struct IXMLMetadataSourceTests {
         #expect(try IXMLMetadata.isUnedited(normalized, stored: chunk))
     }
 
+    /// Library rows re-serialized before AEXML 4.8 hold tabs and carriage returns unescaped.
+    @Test(arguments: ["\t", "\r"])
+    func reserializedFormWithUnescapedWhitespaceIsUnedited(character: String) throws {
+        let stored = "<BWFXML><!-- c --><NOTE>a&#\(character.unicodeScalars.first?.value ?? 0);b</NOTE></BWFXML>"
+        let held = "<?xml version=\"1.0\" encoding=\"utf-8\" standalone=\"no\"?>\n<BWFXML>\n\t<NOTE>a\(character)b</NOTE>\n</BWFXML>"
+
+        #expect(IXMLMetadata.isUnedited(held, stored: stored))
+        #expect(!IXMLMetadata.isUnedited(held.replacingOccurrences(of: "b</NOTE>", with: "c</NOTE>"), stored: stored))
+    }
+
     @Test func unparseableStoredTextMatchesOnlyExactly() {
         let malformed = "<BWFXML><PROJECT>Before</PROJECT>"
         #expect(IXMLMetadata.isUnedited(malformed, stored: malformed))

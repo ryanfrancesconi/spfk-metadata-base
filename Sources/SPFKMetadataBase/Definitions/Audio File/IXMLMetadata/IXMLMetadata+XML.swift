@@ -34,7 +34,7 @@ extension IXMLMetadata {
 
         // A persisted library row may hold iXML re-serialized rather than as stored. This branch
         // can be removed once no such rows remain.
-        return (try? document(xml: stored))?.xml == held
+        return (try? document(xml: stored))?.xml.unescapingTabsAndReturns == held.unescapingTabsAndReturns
     }
 
     /// ``document`` with the modeled properties applied, serialized.
@@ -228,5 +228,14 @@ extension AEXMLElement {
     var serialized: String {
         xml.removingC0ControlsExceptLineBreaksAndTabs
             .replacingOccurrences(of: "\r", with: "&#13;", options: .literal)
+    }
+}
+
+extension String {
+    /// Serialized XML with its tab and carriage return references as the characters themselves,
+    /// the form AEXML before 4.8 wrote.
+    fileprivate var unescapingTabsAndReturns: String {
+        replacingOccurrences(of: "&#9;", with: "\t", options: .literal)
+            .replacingOccurrences(of: "&#13;", with: "\r", options: .literal)
     }
 }
