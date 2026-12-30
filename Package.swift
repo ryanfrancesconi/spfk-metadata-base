@@ -22,7 +22,6 @@ let package = Package(
         .package(url: "https://github.com/ryanfrancesconi/spfk-testing", from: "1.1.0"),
         .package(url: "https://github.com/ryanfrancesconi/spfk-xml", from: "1.0.0"),
         .package(url: "https://github.com/orchetect/swift-timecode", from: "3.0.0"),
-        .package(url: "https://github.com/tadija/AEXML", from: "4.6.0"),
         .package(url: "https://github.com/apple/swift-collections", from: "1.3.0"),
     ],
     targets: [
@@ -35,7 +34,6 @@ let package = Package(
                 .product(name: "SPFKVideo", package: "spfk-video"),
                 .product(name: "SPFKXML", package: "spfk-xml"),
                 .product(name: "SwiftTimecode", package: "swift-timecode"),
-                .product(name: "AEXML", package: "AEXML"),
                 .product(name: "OrderedCollections", package: "swift-collections"),
             ]
         ),
@@ -48,6 +46,7 @@ let package = Package(
                 .product(name: "SPFKTesting", package: "spfk-testing"),
                 .product(name: "SPFKBaseTesting", package: "spfk-base"),
                 .product(name: "SPFKVideo", package: "spfk-video"),
+                .product(name: "SPFKXML", package: "spfk-xml"),
             ]
         ),
     ]

@@ -1,8 +1,8 @@
 // Copyright Ryan Francesconi. All Rights Reserved.
 
-import AEXML
 import Foundation
 import SPFKAudioBase
+import SPFKXML
 import Testing
 
 @testable import SPFKMetadataBase
@@ -13,12 +13,8 @@ struct IXMLMetadataLoudnessTests {
         "<BWFXML><NOTE>Before</NOTE><LOUDNESS>\(loudness)</LOUDNESS></BWFXML>"
     }
 
-    /// The LOUDNESS element of `xml`, read without trimming.
-    private func loudnessElement(in xml: String) throws -> AEXMLElement? {
-        var options = AEXMLOptions()
-        options.parserSettings.shouldTrimWhitespace = false
-        let element = try AEXMLDocument(xml: xml, options: options).root["LOUDNESS"]
-        return element.error == nil ? element : nil
+    private func loudnessElement(in xml: String) throws -> MarkupElement? {
+        try MarkupDocument(xml: xml).root.first("LOUDNESS")
     }
 
     private func editNote(_ xml: String) throws -> String {
@@ -51,7 +47,7 @@ struct IXMLMetadataLoudnessTests {
         let xml = try editNote(chunk(loudness: "<LOUDNESS_RANGE>5.00</LOUDNESS_RANGE>"))
 
         let element = try #require(try loudnessElement(in: xml))
-        #expect(element["LOUDNESS_RANGE"].value == "5.00")
+        #expect(element.first("LOUDNESS_RANGE")?.text == "5.00")
     }
 
     @Test func unchangedLoudnessKeepsItsTextAndUnmodeledChildren() throws {
@@ -60,8 +56,8 @@ struct IXMLMetadataLoudnessTests {
         ))
 
         let element = try #require(try loudnessElement(in: xml))
-        #expect(element["LOUDNESS_VALUE"].value == "-23.456")
-        #expect(element["VENDOR_FIELD"].value == "x")
+        #expect(element.first("LOUDNESS_VALUE")?.text == "-23.456")
+        #expect(element.first("VENDOR_FIELD")?.text == "x")
     }
 
     @Test func changedLoudnessIsWritten() throws {
@@ -71,8 +67,8 @@ struct IXMLMetadataLoudnessTests {
         ixml.loudnessDescription = LoudnessDescription(loudnessIntegrated: -16, maxTruePeakLevel: -1)
 
         let element = try #require(try loudnessElement(in: ixml.xml))
-        #expect(element["LOUDNESS_VALUE"].value == "-16.00")
-        #expect(element["MAX_TRUE_PEAK_LEVEL"].value == "-1.00")
+        #expect(element.first("LOUDNESS_VALUE")?.text == "-16.00")
+        #expect(element.first("MAX_TRUE_PEAK_LEVEL")?.text == "-1.00")
     }
 
     @Test func clearedLoudnessIsRemoved() throws {

@@ -1,7 +1,7 @@
 // Copyright Ryan Francesconi. All Rights Reserved.
 
-import AEXML
 import Foundation
+import SPFKXML
 import Testing
 
 @testable import SPFKMetadataBase
@@ -17,13 +17,9 @@ struct IXMLMetadataWhitespaceTests {
         """
     }
 
-    /// Read back without trimming, so the assertion sees what the chunk holds.
     private func rawValue(_ path: [String], in xml: String) throws -> String? {
-        var options = AEXMLOptions()
-        options.parserSettings.shouldTrimWhitespace = false
-        var element = try AEXMLDocument(xml: xml, options: options).root
-        for name in path { element = element[name] }
-        return element.error == nil ? element.value : nil
+        let root = try MarkupDocument(xml: xml).root
+        return path.reduce(root as MarkupElement?) { $0?.first($1) }?.text
     }
 
     @Test func editingAnotherFieldKeepsANoteAsRead() throws {

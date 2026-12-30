@@ -1,11 +1,11 @@
 // Copyright Ryan Francesconi. All Rights Reserved.
 
-import AEXML
 import Foundation
 import SPFKAudioBase
 import SPFKBase
 import SPFKBaseTesting
 import SPFKTesting
+import SPFKXML
 import Testing
 
 @testable import SPFKMetadataBase
@@ -696,11 +696,11 @@ final class IXMLMetadataTests: BinTestCase {
     """
 
     private func expectUnmodeledElementsSurvive(_ xml: String) throws {
-        let root = try AEXMLDocument(xml: xml).root
+        let root = try MarkupDocument(xml: xml).root
 
-        #expect(root["SYNC_POINT_LIST"]["SYNC_POINT"]["SYNC_POINT_LOW"].value == "1000")
-        #expect(root["VENDOR_X"]["SETTING"].value == "keep me")
-        #expect(root["TRACK_LIST"]["TRACK"]["VENDOR_TRACK_GAIN"].value == "-3")
+        #expect(root.first("SYNC_POINT_LIST")?.first("SYNC_POINT")?.first("SYNC_POINT_LOW")?.text == "1000")
+        #expect(root.first("VENDOR_X")?.first("SETTING")?.text == "keep me")
+        #expect(root.first("TRACK_LIST")?.first("TRACK")?.first("VENDOR_TRACK_GAIN")?.text == "-3")
     }
 
     @Test func unmodeledElementsSurviveRoundTrip() throws {
