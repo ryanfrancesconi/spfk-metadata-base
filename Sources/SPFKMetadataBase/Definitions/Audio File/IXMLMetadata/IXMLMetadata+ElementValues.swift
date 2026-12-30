@@ -1,6 +1,6 @@
 // Copyright Ryan Francesconi. All Rights Reserved. Revision History at https://github.com/ryanfrancesconi/spfk-metadata-base
 
-@preconcurrency import AEXML
+import AEXML
 import Foundation
 import SPFKBase
 
@@ -8,7 +8,9 @@ extension IXMLMetadata {
     /// The text of every element without children in the parsed document, by path from `BWFXML`
     /// (`BWFXML/USER/FXNAME`). A repeated sibling is numbered from 1: `BWFXML/TRACK_LIST/TRACK[2]/NAME`.
     public var elementValues: [String: String] {
-        guard let root = Self.bwfxmlRoot(of: document) else { return [:] }
+        guard let document = try? Self.document(xml: source),
+              let root = Self.bwfxmlRoot(of: document)
+        else { return [:] }
 
         var values: [String: String] = [:]
         Self.collect(root, path: root.name, into: &values)

@@ -1,6 +1,6 @@
 // Copyright Ryan Francesconi. All Rights Reserved. Revision History at https://github.com/ryanfrancesconi/spfk-metadata-base
 
-@preconcurrency import AEXML
+import AEXML
 import Foundation
 import SPFKAudioBase
 import SPFKBase
@@ -12,11 +12,9 @@ public struct IXMLMetadata: Equatable, Sendable {
         lhs.rendered == rhs.rendered
     }
 
-    /// The document parsed from, never mutated; ``xml`` edits a copy so unmodeled elements survive.
-    public private(set) var document: AEXMLDocument
-
-    /// The text ``init(xml:)`` parsed, which ``xml`` returns while no modeled value differs from it.
-    var parsedText: String?
+    /// The text parsed from. ``xml`` applies the modeled values to a fresh parse of it, so unmodeled
+    /// elements survive, and returns it as it is while no modeled value differs.
+    let source: String
 
     // MARK: - Top-Level Properties
 
@@ -132,15 +130,17 @@ public struct IXMLMetadata: Equatable, Sendable {
     // MARK: - Initialization
 
     public init() {
-        document = AEXMLDocument()
-        document.addChild(name: IXMLElement.bwfxml.rawValue)
+        source = Self.emptyDocument().document.serialized
     }
 
     /// Throws when the string is not well-formed XML.
     public init(xml: String) throws {
-        let doc = try Self.document(xml: xml)
-        self.init(document: doc)
-        parsedText = xml
+        try self.init(document: Self.document(xml: xml), source: xml)
+    }
+
+    static func emptyDocument() -> (document: AEXMLDocument, root: AEXMLElement) {
+        let doc = AEXMLDocument()
+        return (doc, doc.addChild(name: IXMLElement.bwfxml.rawValue))
     }
 
     /// Parses without trimming, so every value keeps its text as read -- line breaks and edge
@@ -165,9 +165,13 @@ public struct IXMLMetadata: Equatable, Sendable {
         }
     }
 
-    /// All initializers resolve here. Expects a `<BWFXML>` root.
+    /// Expects a `<BWFXML>` root. Later changes to `doc` are not seen.
     public init(document doc: AEXMLDocument) {
-        document = doc
+        self.init(document: doc, source: doc.serialized)
+    }
+
+    private init(document doc: AEXMLDocument, source: String) {
+        self.source = source
 
         guard let root = doc.root[.bwfxml] ?? nonErrorRoot(doc) else {
             Log.error("Failed to find BWFXML root element")

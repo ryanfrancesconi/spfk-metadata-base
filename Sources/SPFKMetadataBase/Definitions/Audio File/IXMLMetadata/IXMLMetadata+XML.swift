@@ -1,26 +1,26 @@
 // Copyright Ryan Francesconi. All Rights Reserved. Revision History at https://github.com/ryanfrancesconi/spfk-metadata-base
 
-@preconcurrency import AEXML
+import AEXML
 import Foundation
 import SPFKAudioBase
 import SPFKBase
 
 extension IXMLMetadata {
-    /// ``document`` with the modeled properties applied: nil and empty values remove their element,
+    /// ``source`` with the modeled properties applied: nil and empty values remove their element,
     /// and elements the type does not model are kept in place. LOUDNESS is kept as read unless
     /// ``loudnessDescription`` changed; a changed one is rebuilt from the model, to two decimal
     /// places and without the element's unmodeled children.
     ///
-    /// The text parsed by ``init(xml:)``, comments and CDATA included, while the result would not
-    /// differ from it; any edit re-serializes the whole document, which drops both.
+    /// ``source`` itself, comments and CDATA included, while the result would not differ from it;
+    /// any edit re-serializes the whole document, which drops both.
     public var xml: String {
-        let rendered = rendered
+        guard let (doc, root) = parsedSource() else { return rendered }
 
-        if let parsedText, rendered == document.serialized {
-            return parsedText
-        }
+        let unedited = doc.serialized
+        apply(to: root)
+        let edited = doc.serialized
 
-        return rendered
+        return edited == unedited ? source : edited
     }
 
     /// Whether `held` still holds the chunk text `stored`, so a save need not write it. Nil and empty
@@ -37,10 +37,14 @@ extension IXMLMetadata {
         return (try? document(xml: stored))?.xml.unescapingTabsAndReturns == held.unescapingTabsAndReturns
     }
 
-    /// ``document`` with the modeled properties applied, serialized.
+    /// ``source`` with the modeled properties applied, serialized.
     var rendered: String {
-        let (doc, root) = editableCopy()
+        let (doc, root) = parsedSource() ?? Self.emptyDocument()
+        apply(to: root)
+        return doc.serialized
+    }
 
+    private func apply(to root: AEXMLElement) {
         set(root, .ixmlVersion, version)
         set(root, .project, project)
         set(root, .scene, scene)
@@ -101,20 +105,15 @@ extension IXMLMetadata {
             set(loc, .locationAltitude, locationAltitude)
             set(loc, .locationTime, locationTime)
         }
-
-        return doc.serialized
     }
 
-    /// A private copy of ``document`` and its BWFXML element; a fresh document when it has none.
-    private func editableCopy() -> (AEXMLDocument, AEXMLElement) {
-        if let copy = try? Self.document(xml: document.serialized),
-           let root = copy.root[.bwfxml] ?? nonErrorRoot(copy)
-        {
-            return (copy, root)
-        }
+    /// A fresh parse of ``source`` and its BWFXML element, or nil when it has none.
+    private func parsedSource() -> (document: AEXMLDocument, root: AEXMLElement)? {
+        guard let doc = try? Self.document(xml: source),
+              let root = doc.root[.bwfxml] ?? nonErrorRoot(doc)
+        else { return nil }
 
-        let doc = AEXMLDocument()
-        return (doc, doc.addChild(name: IXMLElement.bwfxml.rawValue))
+        return (doc, root)
     }
 
     private func set(_ parent: AEXMLElement, _ key: IXMLElement, _ value: String?) {

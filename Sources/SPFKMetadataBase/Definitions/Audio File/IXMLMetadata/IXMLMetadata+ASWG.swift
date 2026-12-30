@@ -1,7 +1,7 @@
 // Copyright Ryan Francesconi. All Rights Reserved. Revision History at https://github.com/ryanfrancesconi/spfk-metadata-base
 
 import Foundation
-@preconcurrency import AEXML
+import AEXML
 import SPFKBase
 
 /// The iXML `<ASWG>` container (https://www.aswg.audio/). Unlike the rest of iXML, its element names

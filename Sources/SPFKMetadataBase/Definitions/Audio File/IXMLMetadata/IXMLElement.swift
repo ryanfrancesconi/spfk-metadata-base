@@ -1,6 +1,6 @@
 // Copyright Ryan Francesconi. All Rights Reserved. Revision History at https://github.com/ryanfrancesconi/spfk-metadata-base
 
-@preconcurrency import AEXML
+import AEXML
 import Foundation
 
 /// iXML element names (http://www.gallery.co.uk/ixml/), read through the `AEXMLElement` subscript below.
