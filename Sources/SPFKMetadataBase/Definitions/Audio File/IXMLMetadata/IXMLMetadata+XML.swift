@@ -23,8 +23,9 @@ extension IXMLMetadata {
     /// are the same absent chunk.
     ///
     /// What an edit that was set back leaves is unedited: `stored` re-serialized, a CDATA section as
-    /// plain text, other whitespace around text beside elements. A change to a comment, or to the
-    /// whitespace between elements or at the ends, is an edit.
+    /// plain text, other whitespace around text beside elements. So is `stored` indented by
+    /// `MarkupDocument.prettyPrinted`, which validating the raw text does. A change to a comment, or
+    /// any other to the whitespace between elements or at the ends, is an edit.
     public static func isUnedited(_ held: String?, stored: String?) -> Bool {
         let held = held?.isEmpty == true ? nil : held
         let stored = stored?.isEmpty == true ? nil : stored
@@ -36,8 +37,11 @@ extension IXMLMetadata {
         // that type can be removed once no such rows remain.
         if FormerIXMLWriter.matches(held, stored: stored) { return true }
 
-        guard let storedForm = editComparisonForm(stored) else { return false }
-        return storedForm == editComparisonForm(held)
+        guard let heldForm = editComparisonForm(held), let storedForm = editComparisonForm(stored) else { return false }
+        if heldForm == storedForm { return true }
+
+        guard let indented = try? document(xml: stored).prettyPrinted else { return false }
+        return heldForm == editComparisonForm(indented)
     }
 
     private static func editComparisonForm(_ xml: String) -> String? {

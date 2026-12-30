@@ -220,4 +220,24 @@ struct IXMLMetadataSourceTests {
         #expect(IXMLMetadata.isUnedited(malformed, stored: malformed))
         #expect(!IXMLMetadata.isUnedited(malformed + " ", stored: malformed))
     }
+
+    /// Validating the raw text indents it, which changes no value, so a save leaves the chunk alone.
+    @Test func indentedTextIsUnedited() throws {
+        for stored in [chunk, "<BWFXML><NOTE><![CDATA[a & b]]></NOTE><!-- c --><LOCATION><LOCATION_GPS>1,2</LOCATION_GPS></LOCATION></BWFXML>\r\n"] {
+            let indented = try IXMLMetadata.document(xml: stored).prettyPrinted
+            try #require(indented != stored)
+            #expect(IXMLMetadata.isUnedited(indented, stored: stored))
+
+            #expect(!IXMLMetadata.isUnedited(indented.replacingOccurrences(of: "<!--", with: "<!-- new"), stored: stored))
+
+            var ixml = try IXMLMetadata(xml: indented)
+            let note = ixml.note
+            ixml.note = "Changed"
+            #expect(!IXMLMetadata.isUnedited(ixml.xml, stored: stored))
+
+            ixml = try IXMLMetadata(xml: ixml.xml)
+            ixml.note = note
+            #expect(IXMLMetadata.isUnedited(ixml.xml, stored: stored))
+        }
+    }
 }
