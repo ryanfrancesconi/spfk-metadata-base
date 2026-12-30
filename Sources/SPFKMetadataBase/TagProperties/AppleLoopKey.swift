@@ -46,7 +46,8 @@ extension TagData {
             guard let value = strings[key.rawValue]?.removingC0ControlsExceptLineBreaksAndTabs, !value.isEmpty else { continue }
 
             if key == .keySignature {
-                tags[.initialKey] = AppleLoopKey.musicalKey(signature: value, type: strings[AppleLoopKey.keyType.rawValue])
+                guard let musicalKey = AppleLoopKey.musicalKey(signature: value, type: strings[AppleLoopKey.keyType.rawValue]) else { continue }
+                setInitialKey(musicalKey, notation: .standard)
             } else if let tag = key.tagKey {
                 tags[tag] = value
             } else if let name = key.customTag {
