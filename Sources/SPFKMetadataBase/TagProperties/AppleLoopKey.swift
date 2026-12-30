@@ -93,28 +93,41 @@ extension AppleLoopKey {
     /// The strings of `strings`, an Apple Loop's, that an edit from `stored` to `tags` changes. Only
     /// keys the loop has are named, a removed tag as an empty string.
     ///
-    /// The time signature and beat count are what the loop's tempo follows, so neither is emptied nor
-    /// set to text that is not one; a key that does not parse leaves the loop's as it is.
+    /// Never the time signature or beat count, which the loop's tempo follows. A key that does not
+    /// parse leaves the loop's as it is.
     public static func changes(to strings: [String: String], from stored: TagData, to tags: TagData) -> [String: String] {
         var changes: [String: String] = [:]
 
-        for key in allCases where strings[key.rawValue] != nil && key != .keyType {
+        for key in allCases where strings[key.rawValue] != nil {
             let value = key.value(in: tags)
             guard value != key.value(in: stored) else { continue }
 
             switch key {
             case .keySignature:
                 changes.merge(keyStrings(for: value, storedType: strings[keyType.rawValue])) { $1 }
-            case .timeSignature:
-                changes[key.rawValue] = value.flatMap(TimeSignature.init(parsing:))?.stringValue
-            case .beatCount:
-                changes[key.rawValue] = value.flatMap(Int.init).flatMap { $0 > 0 ? String($0) : nil }
-            default:
+            case .beatCount, .keyType, .timeSignature:
+                break
+            case .category, .descriptors, .genre, .subcategory:
                 changes[key.rawValue] = value ?? ""
             }
         }
 
         return changes.filter { strings[$0.key] != nil && strings[$0.key] != $0.value }
+    }
+
+    /// Whether an edit from `stored` to `tags` changes a value that `strings`, the loop's once saved,
+    /// still state otherwise.
+    public static func lacksEdit(in strings: [String: String], from stored: TagData, to tags: TagData) -> Bool {
+        allCases.contains { key in
+            guard let string = strings[key.rawValue], key != .keyType else { return false }
+
+            let value = key.value(in: tags)
+            guard value != key.value(in: stored) else { return false }
+            guard key == .keySignature else { return string != value ?? "" }
+
+            let wanted = keyStrings(for: value, storedType: strings[keyType.rawValue])
+            return wanted.isEmpty || wanted.contains { strings[$0.key] != nil && strings[$0.key] != $0.value }
+        }
     }
 
     private func value(in tags: TagData) -> String? {

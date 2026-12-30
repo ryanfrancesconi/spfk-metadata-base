@@ -69,10 +69,34 @@ struct AppleLoopKeyTests {
     }
 
     /// The loop follows the project tempo from these two.
-    @Test func theTempoStringsAreNeverMadeUnreadable() {
+    @Test func theTempoStringsAreNeverChanged() {
         #expect(changes { $0.tags[.timeSignature] = nil; $0.customTags["BEAT COUNT"] = nil }.isEmpty)
-        #expect(changes { $0.tags[.timeSignature] = "waltz"; $0.customTags["BEAT COUNT"] = "0" }.isEmpty)
-        #expect(changes { $0.tags[.timeSignature] = "6 / 8"; $0.customTags["BEAT COUNT"] = "16" } == ["time signature": "6/8", "beat count": "16"])
+        #expect(changes { $0.tags[.timeSignature] = "6/8"; $0.customTags["BEAT COUNT"] = "16" }.isEmpty)
+    }
+
+    private static let edits: [(@Sendable (inout TagData) -> Void, Bool, Bool)] = [
+        ({ $0.tags[.title] = "Not a loop string" }, false, false),
+        ({ $0.tags[.genre] = "House" }, true, false),
+        ({ $0.tags[.genre] = nil }, true, false),
+        ({ $0.customTags["CATEGORY"] = nil; $0.customTags["Category"] = "Drums" }, true, false),
+        ({ $0.tags[.initialKey] = "8A" }, true, false),
+        ({ $0.tags[.initialKey] = "Abm" }, false, false),
+        ({ $0.tags[.initialKey] = "mostly C" }, true, true),
+        ({ $0.tags[.timeSignature] = "6/8" }, true, true),
+    ]
+
+    /// What the user is told of: strings, before or after a save, that do not say what the edit does.
+    @Test(arguments: edits)
+    func aLoopLacksAnEditItsStringsDoNotState(edit: @Sendable (inout TagData) -> Void, before: Bool, after: Bool) {
+        let stored = TagData(appleLoop: Self.strings)
+        var tags = stored
+        edit(&tags)
+
+        #expect(AppleLoopKey.lacksEdit(in: Self.strings, from: stored, to: tags) == before)
+
+        let saved = Self.strings.merging(changes(Self.strings, edit)) { $1 }
+        #expect(AppleLoopKey.lacksEdit(in: saved, from: stored, to: tags) == after)
+        #expect(!AppleLoopKey.lacksEdit(in: ["category": "Bass"], from: stored, to: TagData(tags: [.genre: "House"], customTags: ["CATEGORY": "Bass"])))
     }
 
     @Test(arguments: [
